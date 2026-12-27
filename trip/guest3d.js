@@ -51,12 +51,15 @@ const map=async(S,U)=>{const {T,Orbit,Line2,LineMaterial,LineGeometry,clone}=awa
  /* boat */
  const boat=new T.Group;{const M=(c,r=.5)=>new T.MeshStandardMaterial({color:c,roughness:r}),w=M(0xffffff,.35),dk=M(0x0b3a4d,.25),wd=M(0xd9a566,.8);const hull=(len,wid,hei,x)=>{const s=new T.Shape;s.moveTo(-wid/2,-len/2);s.lineTo(wid/2,-len/2);s.quadraticCurveTo(wid*.56,len*.1,0,len/2);s.quadraticCurveTo(-wid*.56,len*.1,-wid/2,-len/2);const g=new T.ExtrudeGeometry(s,{depth:hei,bevelEnabled:false});g.rotateX(-Math.PI/2);const m=new T.Mesh(g,w);m.scale.z=-1;m.material=w.clone();m.material.side=T.DoubleSide;m.position.set(x,0,0);return m},bx=(a,b,c,x,y,z,m)=>{const o=new T.Mesh(new T.BoxGeometry(a,b,c),m);o.position.set(x,y,z);return o};
   if(trip.k==='cat'){/* sailing catamaran in the proportions of a Fountaine Pajot Alegria 67: 20.4 m long, 9.8 m wide, flybridge with two helms */
-   const gl=M(0x10222c,.12),gy=M(0xc9d2d6,.7),cu=M(0xe9e2d4,.9),net=new T.MeshStandardMaterial({color:0x2c4550,transparent:true,opacity:.55,side:T.DoubleSide,roughness:1});
+   const HC=window.HDHull&&HDHull()||'#8C98A1',gl=M(0x10222c,.12),gy=M(0xc9d2d6,.7),cu=M(0xe9e2d4,.9),net=new T.MeshStandardMaterial({color:0x2c4550,transparent:true,opacity:.55,side:T.DoubleSide,roughness:1});
    /* a slab with a rounded front: half width, back, front, how round, height, y */
    const slab=(hw,z0,z1,r,h,y,m,e=1)=>{const q=new T.Shape;q.moveTo(-hw,z0);q.lineTo(hw,z0);q.lineTo(hw*e,z1-r);q.quadraticCurveTo(hw*e*.92,z1,0,z1);q.quadraticCurveTo(-hw*e*.92,z1,-hw*e,z1-r);q.closePath();const g=new T.ExtrudeGeometry(q,{depth:h,bevelEnabled:false,curveSegments:10});g.rotateX(Math.PI/2);const o=new T.Mesh(g,m.clone());o.material.side=T.DoubleSide;o.position.y=y+h;return o};
    /* hulls: slim, straight bows, a dark window strip outside */
-   const H2=x=>{const q=new T.Shape,W=.105;q.moveTo(-W*.86,-1.1);q.lineTo(W*.86,-1.1);q.lineTo(W,-.3);q.quadraticCurveTo(W*.95,.55,.006,1.1);q.lineTo(-.006,1.1);q.quadraticCurveTo(-W*.95,.55,-W,-.3);q.closePath();const g=new T.ExtrudeGeometry(q,{depth:.27,bevelEnabled:false,curveSegments:12});g.rotateX(Math.PI/2);const o=new T.Mesh(g,w.clone());o.material.side=T.DoubleSide;o.position.set(x,.27,0);return o};
-   [-1,1].forEach(k=>{boat.add(H2(k*.425),bx(.006,.045,.95,k*.531,.17,-.12,gl),bx(.17,.012,.2,k*.425,.1,-1.17,wd),bx(.17,.012,.12,k*.425,.18,-1.1,wd))});
+   const H2=x=>{const q=new T.Shape,W=.105;q.moveTo(-W*.86,-1.1);q.lineTo(W*.86,-1.1);q.lineTo(W,-.3);q.quadraticCurveTo(W*.95,.55,.006,1.1);q.lineTo(-.006,1.1);q.quadraticCurveTo(-W*.95,.55,-W,-.3);q.closePath();const g=new T.ExtrudeGeometry(q,{depth:.27,bevelEnabled:false,curveSegments:12});g.rotateX(Math.PI/2);const dm=w.clone(),sm=new T.MeshStandardMaterial({color:HC,roughness:.45,emissive:HC,emissiveIntensity:.45});dm.side=sm.side=T.DoubleSide;const o=new T.Mesh(g,[dm,sm]);o.position.set(x,.27,0);return o};
+   /* the boat's name on the outside of each hull */
+   const NM=String(trip.b||'').trim().toUpperCase(),nmT=NM&&(()=>{const c=document.createElement('canvas');c.width=512;c.height=128;const q=c.getContext('2d');q.font='800 150px Urbanist,Figtree,Arial,sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillStyle=parseInt(HC.slice(1,3),16)>200?'#10222C':'#fff';q.fillText(NM,256,72,500);const x=new T.CanvasTexture(c);x.colorSpace=T.SRGBColorSpace;x.anisotropy=8;return x})();
+   if(nmT)[-1,1].forEach(k=>{const p=new T.Mesh(new T.PlaneGeometry(.78,.195),new T.MeshBasicMaterial({map:nmT,transparent:true,depthWrite:false}));p.nm=1;p.rotation.y=k*Math.PI/2+k*.018;p.position.set(k*.536,.15,-.62);boat.add(p)});
+   [-1,1].forEach(k=>{boat.add(H2(k*.425),bx(.006,.045,.5,k*.531,.17,.06,gl),bx(.17,.012,.2,k*.425,.1,-1.17,wd),bx(.17,.012,.12,k*.425,.18,-1.1,wd))});
    boat.add(slab(.42,-.95,.5,.12,.1,.17,w),bx(.86,.012,.42,0,.279,-.78,wd));
    boat.add(slab(.43,-.55,.42,.34,.15,.27,gl,.94),slab(.47,-.98,.47,.36,.028,.42,w,.94));
    boat.add(bx(.66,.012,.62,0,.455,-.55,wd),bx(.2,.06,.3,-.2,.48,-.68,cu),bx(.2,.06,.3,.2,.48,-.68,cu),bx(.09,.08,.05,-.27,.49,-.24,w),bx(.09,.08,.05,.27,.49,-.24,w));
@@ -68,7 +71,7 @@ const map=async(S,U)=>{const {T,Orbit,Line2,LineMaterial,LineGeometry,clone}=awa
    boat.add(sl(mn,0xffffff),sl([0,2.6,.14,0,.34,1.12,.1,.62,.08],0xe4edf0))}
   else{boat.add(hull(2.2,.56,.3,0),bx(.46,.16,1.15,0,.38,-.22,w),bx(.47,.08,1.05,0,.39,-.18,dk),bx(.4,.13,.72,0,.52,-.28,w),bx(.41,.06,.62,0,.53,-.24,dk),bx(.42,.03,.8,0,.6,-.3,w),bx(.5,.02,.4,0,.31,-.9,wd));const ar=bx(.34,.03,.08,0,.72,-.42,w);boat.add(ar,bx(.03,.14,.05,-.15,.66,-.42,w),bx(.03,.14,.05,.15,.66,-.42,w))}
   const wk=new T.Mesh((()=>{const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute([-.2,.01,-1,.2,.01,-1,-.62,.01,-4.2,.62,.01,-4.2],3));g.setAttribute('color',new T.Float32BufferAttribute([1,1,1,.75,1,1,1,.75,1,1,1,0,1,1,1,0],4));g.setIndex([0,2,1,1,2,3]);return g})(),new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide}));boat.add(wk);boat.wake=wk}
- boat.traverse(o=>{o.renderOrder=3});sc.add(boat);
+ boat.traverse(o=>{o.renderOrder=o.nm?4:3;[].concat(o.material||[]).forEach(m=>{m.transparent=true})});sc.add(boat);
  /* dolphins beside the boat */
  let dol=null;setTimeout(()=>{if(dead||S.o.cap)return;getAnimal('dolphin').then(A=>{if(dead)return;dol=[0,1,2].map(i=>{const f=fitted(A,T,clone);sc.add(f.o);f.o.visible=false;return Object.assign(f,{side:i===1?-1:1,off:i*.31,gap:.75+i*.32})})}).catch(e=>console.warn('dolphins',e))},1500);
  /* labels */
@@ -88,7 +91,8 @@ const map=async(S,U)=>{const {T,Orbit,Line2,LineMaterial,LineGeometry,clone}=awa
   if(tw0){const u=Math.min(1,(now-tw0.t)/tw0.ms),e=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;cam.position.lerpVectors(tw0.a,tw0.f.ps,e);ctl.target.lerpVectors(tw0.b,tw0.f.tg,e);cam.position.y+=Math.sin(Math.PI*e)*tw0.a.distanceTo(tw0.f.ps)*.12;if(u>=1)tw0=null}
   else if(!still){ctl.autoRotate=cur===-2||(now-idle>4000&&cur>=0);ctl.autoRotateSpeed=cur===-2?.35:.28}else ctl.autoRotate=false;
   ctl.update();const D=cam.position.distanceTo(ctl.target);cam.near=D*.02;cam.far=D*12+900;cam.updateProjectionMatrix();sky.position.copy(cam.position);sky.scale.setScalar(cam.far*.9);
-  const bs=D*(cur===-2?.017:.03);boat.scale.setScalar(bs);lines.forEach(l=>{l.m.dashScale=1/(D*.012);l.m.dashSize=1;l.m.gapSize=1.1});
+  /* the boat is a third bigger than a day number (28 px); it only grows when someone zooms right in, so the name can be read */
+  V.set(X(S.sim.at(now).p[0]),0,Z(S.sim.at(now).p[1]));const bpx=37*(cur===-2?.57:Math.max(1,Math.min(4.2,Math.pow(6/D,1.4)))),bs=bpx*2*Math.tan(cam.fov*RAD/2)*V.distanceTo(cam.position)/Math.max(1,sz[1])/3.2;boat.scale.setScalar(bs);lines.forEach(l=>{l.m.dashScale=1/(D*.012);l.m.dashSize=1;l.m.gapSize=1.1});
   const q=S.sim.at(now),mv=q.mv;boat.position.set(X(q.p[0]),0,Z(q.p[1]));if(q.h[0]||q.h[1]){V.set(q.h[0],0,-q.h[1]).normalize();if(hdg.dot(V)<-.95)hdg.x+=.05;hdg.lerp(V,Math.min(1,dt*4)).normalize()}boat.rotation.y=Math.atan2(hdg.x,hdg.z);boat.wake.visible=mv>0;
   if(q.i!==ld||q.k!==lk){ld=q.i;lk=q.k;lines.forEach(l=>{const past=l.i<q.i||l.i===q.i&&l.k<q.k,on=l.i===q.i&&l.k===q.k;l.m.color.set(cur===-2?0xffffff:on?0xff4f3a:0xffffff);l.m.opacity=cur===-2||on?1:past?.6:.35;l.m.linewidth=on&&cur!==-2?5:3.5;l.m.dashed=!(past&&cur!==-2);l.m.needsUpdate=true})}
   if(md!=='2'&&cur>-2){S.cap(q);PN.forEach(p=>{if(!p.isl&&!p.days.ev)p.e.classList.toggle('on',!mv&&p.days.days.includes(q.i))})}
