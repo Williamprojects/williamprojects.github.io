@@ -13,15 +13,17 @@ button{font:inherit;font-weight:700;height:54px;border:0;border-radius:14px;back
 const $=i=>document.getElementById(i),say=t=>$('m').textContent=t,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const db=()=>new Promise((ok,no)=>{const q=indexedDB.open('dex-lock',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 const kv=async(k,v)=>{const d=await db();try{return await new Promise((ok,no)=>{const w=v!==undefined,t=d.transaction('k',w?'readwrite':'readonly'),r=w?t.objectStore('k').put(v,k):t.objectStore('k').get(k);t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}finally{d.close()}};
-const ready=async()=>{await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>{navigator.serviceWorker.addEventListener('controllerchange',r,{once:true});setTimeout(r,4000)})};
-const enter=async()=>{await ready();location.replace('app/index.html')};
+const reg=()=>navigator.serviceWorker.register('sw.js?v=2',{updateViaCache:'none'}),wait=n=>new Promise(r=>setTimeout(r,n));
+// Dex opens only once the worker says it holds the key, so the two pages can never send each other back and forth
+const enter=async raw=>{const g=await reg(),end=Date.now()+30000;while(Date.now()<end){const w=g.active;if(w){const a=await new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=e=>r(e.data);w.postMessage({raw},[c.port2]);setTimeout(()=>r(''),2500)});if(a==='ok'){location.replace('app/index.html');return}}await wait(300)}throw Error('worker')};
 const form=()=>{$('add').hidden=true;$('add').style.display='none';$('f').hidden=false;$('c').focus()};
 $('f').onsubmit=async e=>{e.preventDefault();const t=$('c').value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');if(!t)return;$('b').disabled=true;say('Checking…');
  try{const r=await fetch('k.json',{cache:'no-store'});if(!r.ok)throw 0;const k=await r.json(),p=await crypto.subtle.importKey('raw',new TextEncoder().encode(t),'PBKDF2',false,['deriveKey']),w=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(k.s),iterations:k.n},p,{name:'AES-GCM',length:256},false,['decrypt']);let m;
   try{m=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(k.v)},w,b64(k.k))}catch(x){say('That code isn’t right. Try again.');$('b').disabled=false;$('c').select();return}
-  await kv('key',await crypto.subtle.importKey('raw',m,'AES-GCM',false,['decrypt']));say('Opening…');await enter()}catch(x){console.error(x);say('No connection. Try again when you’re online.');$('b').disabled=false}};
+  await kv('raw',m);say('Opening…');await enter(m)}catch(x){console.error(x);say(x&&x.message==='worker'?'Dex could not start. Close this page, open it again and type the code.':'No connection. Try again when you’re online.');$('b').disabled=false}};
 (async()=>{if(!('serviceWorker'in navigator)||!window.crypto||!crypto.subtle){$('go').hidden=false;say('Open this link in Safari on iPhone, or Chrome on Android.');return}
- if(await kv('key').catch(()=>null)){try{return await enter()}catch(x){console.error(x)}}
+ const again=location.search==='?again',raw=again?null:await kv('raw').catch(()=>null);if(again)history.replaceState(null,'','./');
+ if(raw){try{return await enter(raw)}catch(x){console.error(x)}}
  $('go').hidden=false;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent),andr=/Android/.test(navigator.userAgent),app=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
- if(!app&&(ios||andr)){$('how').innerHTML=ios?'<li>Tap Share (the square with an arrow). If you don’t see it, tap the three dots first.</li><li>Tap Add to Home Screen, then Add.</li><li>Open the Dex icon and type your code.</li>':'<li>Tap the three dots at the top.</li><li>Tap Add to Home screen, then Install.</li><li>Open the Dex icon and type your code.</li>';$('add').hidden=false;$('here').onclick=form}else form();ready().catch(()=>{})})();
+ if(!app&&(ios||andr)){$('how').innerHTML=ios?'<li>Tap Share (the square with an arrow). If you don’t see it, tap the three dots first.</li><li>Tap Add to Home Screen, then Add.</li><li>Open the Dex icon and type your code.</li>':'<li>Tap the three dots at the top.</li><li>Tap Add to Home screen, then Install.</li><li>Open the Dex icon and type your code.</li>';$('add').hidden=false;$('here').onclick=form}else form();reg().catch(()=>{})})();
 </script></body></html>

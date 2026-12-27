@@ -3,7 +3,9 @@ const FILES = 'dex-files', BASE = new URL('./', location.href), APP = BASE.pathn
 const db = () => new Promise((ok, no) => { const q = indexedDB.open('dex-lock', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
 const kv = async (k, v) => { const d = await db(); try { return await new Promise((ok, no) => { const w = v !== undefined, t = d.transaction('k', w ? 'readwrite' : 'readonly'), r = w ? t.objectStore('k').put(v, k) : t.objectStore('k').get(k); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } };
 let KEY = null, MAP = null, checked = 0;
-const key = async () => KEY || (KEY = await kv('key'));
+// iPhones can lose a saved CryptoKey inside a service worker, so the key is kept as plain bytes and made ready here
+const ready = (b) => crypto.subtle.importKey('raw', b, 'AES-GCM', false, ['decrypt']);
+const key = async () => { if (!KEY) { const b = await kv('raw'); KEY = b ? await ready(b) : await kv('key'); } return KEY; };
 const open = async (buf) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(buf, 0, 12) }, await key(), new Uint8Array(buf, 12));
 // one download per file, however often it is asked for; it carries on if the page gives up waiting, and the page hears how far it is
 const busy = new Map(), url = (h) => new URL('e/' + h, BASE).href;
@@ -40,7 +42,7 @@ async function promote() { // only when Dex is opened afresh, so one page never 
   for (const r of await c.keys()) if (r.url.includes('/e/') && !keep.has(r.url)) await c.delete(r);
 }
 async function serve(e, path) {
-  if (!await key()) return Response.redirect(BASE.href, 302);
+  if (!await key()) return Response.redirect(BASE.href + '?again', 302);
   if (path === '__list') return Response.json([[await kv('cur'), 60000], ...Object.values(await map()).map((f) => [f.h, f.n])]);
   if (!path) path = 'index.html';
   if (e.request.mode === 'navigate') { await promote().catch(() => {}); e.waitUntil(update().catch(() => {})); }
@@ -53,7 +55,7 @@ async function serve(e, path) {
 const SHELL = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open('dex-shell').then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener('message', (e) => { if (e.data === 'forget') KEY = MAP = null; if (e.data === 'check') e.waitUntil(update().catch(() => {})); });
+self.addEventListener('message', (e) => { if (e.data && e.data.raw) { e.waitUntil((async () => { KEY = await ready(e.data.raw); await kv('raw', e.data.raw); e.ports[0].postMessage('ok'); })().catch((x) => e.ports[0].postMessage(String(x)))); return; } if (e.data === 'forget') KEY = MAP = null; if (e.data === 'check') e.waitUntil(update().catch(() => {})); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); if (u.origin !== location.origin || !u.pathname.startsWith(BASE.pathname) || e.request.method !== 'GET') return;
   if (u.pathname.startsWith(APP)) { e.respondWith(serve(e, decodeURIComponent(u.pathname.slice(APP.length))).catch((x) => new Response(e.request.mode === 'navigate' ? '<meta name=viewport content="width=device-width"><p style="font:18px system-ui;padding:60px 24px">Dex needs the internet to finish setting up. Connect and <a href="">try again</a>.</p>' : String(x), { status: 503, headers: { 'content-type': 'text/html;charset=utf-8' } }))); return; }
