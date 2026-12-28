@@ -44,6 +44,9 @@ async function promote() { // only when Dex is opened afresh, so one page never 
   await kv('cur', n); await kv('next', ''); MAP = warm = null; const M = await map(), keep = new Set([n, ...Object.values(M).map((f) => f.h)].map((h) => new URL('e/' + h, BASE).href)), c = await caches.open(FILES);
   for (const r of await c.keys()) if (r.url.includes('/e/') && !keep.has(r.url)) await c.delete(r);
 }
+// the small pictures go before the big sheets and the data nobody is looking at yet, so the screen fills quickly
+const BIG = /^(s\d+\.jpg|db\/(more|places|credits|facts|names2|museums)\.gz|gal\/|px\/\d+\.webp)/, small = new Set();
+const afterSmall = async () => { const end = Date.now() + 15000; await new Promise((ok) => setTimeout(ok, 120)); while (small.size && Date.now() < end) await Promise.race([Promise.allSettled([...small]), new Promise((ok) => setTimeout(ok, 1000))]); };
 async function serve(e, path) {
   if (!await key()) return Response.redirect(BASE.href + '?again', 302);
   if (path === '__list') return Response.json([[await kv('cur'), 60000], ...Object.values(await map()).map((f) => [f.h, f.n])]);
@@ -51,7 +54,9 @@ async function serve(e, path) {
   if (e.request.mode === 'navigate') { await promote().catch(() => {}); e.waitUntil(update().catch(() => {})); }
   const f = (await map())[path]; if (!f) return new Response('', { status: 404 });
   if (path === 'index.html') e.waitUntil(first()); else if (!FIRST.includes(path) && !SOON.test(path)) await first();
-  const b = await open(await raw(f.h, path)), H = { 'content-type': f.t, 'accept-ranges': 'bytes' }, g = /^bytes=(\d+)-(\d*)$/.exec(e.request.headers.get('range') || '');
+  const here = BIG.test(path) && !await (await caches.open(FILES)).match(url(f.h)); if (here) await afterSmall();
+  const job = raw(f.h, path); if (path.startsWith('sm/')) { small.add(job); job.catch(() => {}).finally(() => small.delete(job)); }
+  const b = await open(await job), H = { 'content-type': f.t, 'accept-ranges': 'bytes' }, g = /^bytes=(\d+)-(\d*)$/.exec(e.request.headers.get('range') || '');
   if (g) { const a = +g[1], z = Math.min(g[2] ? +g[2] : b.byteLength - 1, b.byteLength - 1); return new Response(b.slice(a, z + 1), { status: 206, headers: { ...H, 'content-range': `bytes ${a}-${z}/${b.byteLength}` } }); }
   return new Response(b, { headers: H });
 }
