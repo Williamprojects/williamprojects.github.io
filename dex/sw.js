@@ -26,8 +26,11 @@ const load = async (h) => JSON.parse(new TextDecoder().decode(await open(await r
 const latest = async () => { const r = await fetch(new URL('v.json', BASE), { cache: 'no-store' }); if (!r.ok) throw Error('v ' + r.status); return (await r.json()).i; };
 async function map() { if (MAP) return MAP; let i = await kv('cur'); if (!i) { i = await latest(); await load(i); await kv('cur', i); } return MAP = await load(i); }
 // a new version is fetched whole before it is used; the profile lives elsewhere and is never touched
-async function update() {
-  if (Date.now() - checked < 60000) return; checked = Date.now();
+// a check that failed (no signal) doesn't count, so the next one can go straight away
+let busyUp = null;
+const update = () => busyUp || (busyUp = look().catch((e) => { checked = 0; throw e; }).finally(() => { busyUp = null; }));
+async function look() {
+  if (Date.now() - checked < 20000) return; checked = Date.now();
   const cur = await kv('cur'); if (!cur) return; await first(); const i = await latest(); if (i === cur || i === await kv('next')) return;
   const M = await load(i), old = await load(cur), c = await caches.open(FILES), have = new Set((await c.keys()).map((r) => r.url));
   const had = new Set(Object.entries(old).filter(([, f]) => have.has(new URL('e/' + f.h, BASE).href)).map(([p]) => p));
