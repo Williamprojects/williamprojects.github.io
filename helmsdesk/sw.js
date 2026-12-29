@@ -26,15 +26,17 @@ const latest = async () => { const r = await fetch(new URL('v.json', BASE), { ca
 async function map() { if (MAP) return MAP; let i = await kv('cur'); if (!i) { i = await latest(); await load(i); await kv('cur', i); } return MAP = await load(i); }
 // a new version is fetched whole before it is used; the profile lives elsewhere and is never touched
 // a check that failed (no signal) doesn't count, so the next one can go straight away
-let busyUp = null;
+let busyUp = null, opened = Date.now(); const knows = new Set(); // knows: pages that show the new version themselves
 const update = () => busyUp || (busyUp = look().catch((e) => { checked = 0; throw e; }).finally(() => { busyUp = null; }));
+// a page that was only just opened goes straight to the new version. Pages that know how to do it themselves decide on their own
+async function tell() { const n = await kv('next'); if (!n || n === await kv('cur')) return; for (const w of await self.clients.matchAll({ type: 'window' })) { if (!new URL(w.url).pathname.startsWith(APP)) continue; w.postMessage('new-version'); if (!knows.has(w.id) && Date.now() - opened < 40000 && w.navigate) w.navigate(w.url).catch(() => {}); } }
 async function look() {
   if (Date.now() - checked < 20000) return; checked = Date.now();
   const cur = await kv('cur'); if (!cur) return; await first(); const i = await latest(); if (i === cur || i === await kv('next')) return;
   const M = await load(i), old = await load(cur), c = await caches.open(FILES), have = new Set((await c.keys()).map((r) => r.url));
   const had = new Set(Object.entries(old).filter(([, f]) => have.has(new URL('e/' + f.h, BASE).href)).map(([p]) => p));
   for (const [p, f] of Object.entries(M)) if ((f.c || had.has(p)) && !have.has(new URL('e/' + f.h, BASE).href)) await raw(f.h);
-  await kv('next', i); for (const w of await self.clients.matchAll({ type: 'window' })) w.postMessage('new-version');
+  await kv('next', i); await tell();
 }
 async function promote() { // only when Helmsdesk is opened afresh, so one page never mixes two versions
   const cur = await kv('cur'); let n = await kv('next');
@@ -47,7 +49,7 @@ async function serve(e, path) {
   if (!await key()) return Response.redirect(BASE.href + '?again', 302);
   if (path === '__list') return Response.json([[await kv('cur'), 60000], ...Object.values(await map()).map((f) => [f.h, f.n])]);
   if (!path) path = 'index.html';
-  if (e.request.mode === 'navigate' && path === 'index.html') { await promote().catch(() => {}); e.waitUntil(update().catch(() => {})); }
+  if (e.request.mode === 'navigate' && path === 'index.html') { opened = Date.now(); await promote().catch(() => {}); e.waitUntil(update().catch(() => {})); }
   const f = (await map())[path]; if (!f) return new Response('', { status: 404 });
   if (path === 'index.html') e.waitUntil(first()); else if (!FIRST.includes(path) && !SOON.test(path)) await first();
   let b = await open(await raw(f.h, path)); if (f.z) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -57,8 +59,8 @@ async function serve(e, path) {
 }
 const SHELL = ['./', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open('hd-shell').then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))); });
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-self.addEventListener('message', (e) => { if (e.data && e.data.raw) { e.waitUntil((async () => { KEY = await ready(e.data.raw); await kv('raw', e.data.raw); e.ports[0].postMessage('ok'); })().catch((x) => e.ports[0].postMessage(String(x)))); return; } if (e.data === 'forget') KEY = MAP = null; if (e.data === 'check') e.waitUntil(update().catch(() => {})); });
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim().then(() => update()).then(tell).catch(() => {})));
+self.addEventListener('message', (e) => { if (e.data && e.data.raw) { e.waitUntil((async () => { KEY = await ready(e.data.raw); await kv('raw', e.data.raw); e.ports[0].postMessage('ok'); })().catch((x) => e.ports[0].postMessage(String(x)))); return; } if (e.data === 'forget') KEY = MAP = null; if (e.data === 'knows') { if (e.source) knows.add(e.source.id); kv('next').then(async (n) => { if (n && n !== await kv('cur') && e.source) e.source.postMessage('new-version'); }).catch(() => {}); } if (e.data === 'check') e.waitUntil(update().catch(() => {})); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url); // the lettering is kept too, so it looks the same with no signal
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { e.respondWith(caches.open('hd-fonts').then(async (c) => await c.match(e.request.url) || fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') e.waitUntil(c.put(e.request.url, r.clone())); return r; }))); return; }
