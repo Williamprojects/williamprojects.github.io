@@ -12,7 +12,7 @@ const busy = new Map(), url = (h) => new URL('e/' + h, BASE).href;
 function get(h, path) {
   if (!busy.has(h)) busy.set(h, (async () => { let last; for (let n = 0; n < 4; n++) { const c = new AbortController(); let t = setTimeout(() => c.abort(), 45000); try {
     const r = await fetch(url(h), { signal: c.signal }); if (!r.ok) throw Error('get ' + r.status); const rd = r.body.getReader(), L = []; let got = 0, told = 0;
-    for (;;) { const { done, value } = await rd.read(); if (done) break; clearTimeout(t); t = setTimeout(() => c.abort(), 45000); L.push(value); got += value.length; if (path && Date.now() - told > 400) { told = Date.now(); self.clients.matchAll({ type: 'window' }).then((w) => w.forEach((x) => x.postMessage({ p: path, n: got }))); } }
+    for (;;) { const { done, value } = await rd.read(); if (done) break; clearTimeout(t); t = setTimeout(() => c.abort(), 45000); L.push(value); got += value.length; if (path && Date.now() - told > 400) { told = Date.now(); self.clients.matchAll({ type: 'window' }).then((w) => w.forEach((x) => x.postMessage({ p: path, n: got, of: +r.headers.get('content-length') || 0 }))); } }
     const b = await new Blob(L).arrayBuffer(); try { await (await caches.open(FILES)).put(url(h), new Response(b)); } catch (e) {} return b;
   } catch (e) { last = e; await new Promise((ok) => setTimeout(ok, 1000 * (n + 1))); } finally { clearTimeout(t); } } throw last; })().finally(() => busy.delete(h)));
   return busy.get(h);
