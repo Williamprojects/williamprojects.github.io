@@ -26,6 +26,7 @@ const load = async (h) => JSON.parse(new TextDecoder().decode(await open(await r
 const latest = async () => { const r = await fetch(new URL('v.json', BASE), { cache: 'no-store' }); if (!r.ok) throw Error('v ' + r.status); return (await r.json()).i; };
 async function map() { if (MAP) return MAP; let i = await kv('cur'); if (!i) { i = await latest(); await load(i); await kv('cur', i); } return MAP = await load(i); }
 // a new version is fetched whole before it is used; the profile lives elsewhere and is never touched
+// big files that changed (the recogniser) don't hold a new version up: Dex saves them again by itself afterwards
 // a check that failed (no signal) doesn't count, so the next one can go straight away
 let busyUp = null, opened = Date.now(); const knows = new Set(); // knows: pages that show the new version themselves
 const update = () => busyUp || (busyUp = look().catch((e) => { checked = 0; throw e; }).finally(() => { busyUp = null; }));
@@ -36,7 +37,7 @@ async function look() {
   const cur = await kv('cur'); if (!cur) return; await first(); const i = await latest(); if (i === cur || i === await kv('next')) return;
   const M = await load(i), old = await load(cur), c = await caches.open(FILES), have = new Set((await c.keys()).map((r) => r.url));
   const had = new Set(Object.entries(old).filter(([, f]) => have.has(new URL('e/' + f.h, BASE).href)).map(([p]) => p));
-  for (const [p, f] of Object.entries(M)) if ((f.c || had.has(p)) && !have.has(new URL('e/' + f.h, BASE).href)) await raw(f.h);
+  for (const [p, f] of Object.entries(M)) if ((f.c || had.has(p) && f.n < 2e6) && !have.has(new URL('e/' + f.h, BASE).href)) await raw(f.h);
   await kv('next', i); await tell();
 }
 async function promote() { // only when Dex is opened afresh, so one page never mixes two versions
@@ -51,7 +52,8 @@ const BIG = /^(s\d+\.jpg|db\/(more|places|credits|facts|names2|museums)\.gz|gal\
 const afterSmall = async () => { const end = Date.now() + 15000; await new Promise((ok) => setTimeout(ok, 120)); while (small.size && Date.now() < end) await Promise.race([Promise.allSettled([...small]), new Promise((ok) => setTimeout(ok, 1000))]); };
 async function serve(e, path) {
   if (!await key()) return Response.redirect(BASE.href + '?again', 302);
-  if (path === '__list') return Response.json([[await kv('cur'), 60000], ...Object.values(await map()).map((f) => [f.h, f.n])]);
+  if (path === '__list') return Response.json([[await kv('cur'), 60000], ...Object.entries(await map()).map(([p, f]) => [f.h, f.n, p])]);
+  if (path === '__busy') return Response.json({ n: busy.size, up: !!busyUp }); // what is being fetched for the screen or an update
   if (!path) path = 'index.html';
   if (e.request.mode === 'navigate') { opened = Date.now(); await promote().catch(() => {}); e.waitUntil(update().catch(() => {})); }
   const f = (await map())[path]; if (!f) return new Response('', { status: 404 });
