@@ -7,7 +7,7 @@ main{width:100%;max-width:360px;display:flex;flex-direction:column;gap:18px}img{
 form{display:flex;flex-direction:column;gap:12px}label{font-weight:600}input{font:inherit;font-size:19px;height:54px;border-radius:14px;border:2px solid #5C6B60;background:#fff;color:#18221B;padding:0 14px;width:100%}
 button{font:inherit;font-weight:700;height:54px;border:0;border-radius:14px;background:#FFD43B;color:#18221B;cursor:pointer}button:disabled{opacity:.6}button.t{background:none;color:#F3EFE6;text-decoration:underline;font-weight:500}:focus-visible{outline:3px solid #8CC2AE;outline-offset:2px}#m{min-height:25px;color:#FFD9A0}[hidden]{display:none!important}
 </style></head><body><main id="go" hidden><img src="icon-180.png" alt=""><h1>Dex</h1>
-<section id="add" hidden style="display:flex;flex-direction:column;gap:18px"><p>Put Dex on your phone first:</p><ol id="how"></ol><button class="t" id="here">Use it here in the browser instead</button></section>
+<section id="add" hidden style="display:flex;flex-direction:column;gap:18px"><button id="here">Open Dex now</button><p><b>Or put it on your phone, best if you’re making a profile:</b></p><ol id="how"></ol><p>A profile stays where you made it, so choose one and keep to it.</p></section>
 <form id="f" hidden><label for="c">Type the code you were given</label><input id="c" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button id="b">Open Dex</button></form><p id="m" role="status"></p></main>
 <script>
 const $=i=>document.getElementById(i),say=t=>$('m').textContent=t,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -25,5 +25,5 @@ $('f').onsubmit=async e=>{e.preventDefault();const t=$('c').value.normalize('NFK
  const again=location.search==='?again',raw=again?null:await kv('raw').catch(()=>null);if(again)history.replaceState(null,'','./');
  if(raw){try{return await enter(raw)}catch(x){console.error(x)}}
  $('go').hidden=false;const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent),andr=/Android/.test(navigator.userAgent),app=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
- if(!app&&(ios||andr)){$('how').innerHTML=ios?'<li>Tap Share (the square with an arrow). If you don’t see it, tap the three dots first.</li><li>Tap Add to Home Screen, then Add.</li><li>Open the Dex icon and type your code.</li>':'<li>Tap the three dots at the top.</li><li>Tap Add to Home screen, then Install.</li><li>Open the Dex icon and type your code.</li>';$('add').hidden=false;$('here').onclick=form}else form();reg().catch(()=>{})})();
+ if(!app&&(ios||andr)&&location.hash!=='#open'){$('how').innerHTML=ios?'<li>Tap Share (the square with an arrow). If you don’t see it, tap the three dots first.</li><li>Tap Add to Home Screen, then Add.</li><li>Open the Dex icon and type your code.</li>':'<li>Tap the three dots at the top.</li><li>Tap Add to Home screen, then Install.</li><li>Open the Dex icon and type your code.</li>';$('add').hidden=false;$('here').onclick=form}else form();reg().catch(()=>{})})();
 </script></body></html>
